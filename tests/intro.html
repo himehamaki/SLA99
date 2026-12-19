@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><title>SLA99 動作テスト</title></head>
+<head><meta charset="utf-8"><link rel="icon" href="data:,"><title>SLA99 動作テスト</title></head>
 <body>
   <h1>動作テスト</h1>
   <pre id="result">実行中...</pre>
@@ -36,7 +36,8 @@
       doc.querySelector(".member-card").click();
       assert(doc.querySelector('[data-assign="inc-01"].guide-target'), "割り当てを強調");
       doc.querySelector('[data-assign="inc-01"]').click();
-      assert(doc.querySelector('[data-id="inc-01"].completed'), "タスク完了");
+      assert(!doc.querySelector('[data-id="inc-01"].completed'), "割り当てだけでは完了しない");
+      assert(doc.querySelector('[data-id="inc-01"] .assignee-row').textContent.includes("着手待ち"), "担当として計画に登録");
       assert(doc.querySelector(".education-card.guide-target"), "教育を強調");
       get("educationButton").click();
       assert(get("advanceButton").classList.contains("guide-target"), "日次進行を強調");
@@ -59,17 +60,43 @@
       assert(get("goalProgress").getAttribute("aria-valuenow") === "0", "最初は0日完了");
       doc.querySelector(".member-card").click();
       doc.querySelector('[data-assign="inc-02"]').click();
-      assert(doc.querySelector('[data-id="inc-02"].completed'), "障害に対応");
+      assert(!doc.querySelector('[data-id="inc-02"].completed'), "割り当て直後は未完了");
+      assert(doc.querySelector('[data-id="inc-02"] .assignee-row').textContent.includes("着手待ち"), "担当を設定");
       get("advanceButton").click();
+      assert(doc.querySelector('[data-id="inc-02"].completed'), "日を進めて障害対応が完了");
+      assert(get("todayWork").textContent === "3.0h", "日報に実作業時間");
       assert(get("goalProgress").getAttribute("aria-valuenow") === "1", "1日完了");
       get("advanceButton").click();
       assert(!doc.querySelector('[data-id="inc-02"]').classList.contains("completed"), "再発した障害を再表示");
       assert(doc.querySelector('[data-id="inc-02"]').classList.contains("effect-danger"), "再発をタスクのエフェクトで表示");
       for (let i = 3; i < 30; i++) get("advanceButton").click();
-      assert(!get("gameScreen").hidden && get("goalLabel").textContent === "あと1日", "30日目はまだプレイできる");
+      assert(!get("gameScreen").hidden && get("goalLabel").textContent === "あと1日", `30日目はまだプレイできる（${get("dateLabel").textContent} / ${get("goalLabel").textContent}）`);
       get("advanceButton").click();
       assert(!get("resultScreen").hidden && get("gameScreen").hidden, "30日目終了後に結果を表示");
       assert(get("resultSla").textContent.includes("%"), "結果にSLAを表示");
+      frame.remove();
+    }
+    async function testWorkTakesMultipleDays() {
+      const frame = await newGame();
+      const doc = frame.contentDocument;
+      const get = id => doc.getElementById(id);
+      get("startButton").click();
+      get("storySkip").click();
+      const member = doc.querySelector(".member-card[data-id='brighton']");
+      member.click();
+      doc.querySelector('[data-id="rel-01"] .assign-button').click();
+      let release = doc.querySelector('[data-id="rel-01"]');
+      assert(!release.classList.contains("completed"), "夜間枠が足りなくても担当にできる");
+      assert(release.querySelector(".assignee-row").textContent.includes("着手待ち"), "リリースを作業計画に追加");
+      get("advanceButton").click();
+      let updated = doc.querySelector('[data-id="rel-01"]');
+      assert(!updated.classList.contains("completed"), "1日の作業では8hリリースは完了しない");
+      assert(updated.querySelector(".progress-label").textContent === "2.4 / 8h", "スキルと2h夜間枠から進捗を計算");
+      assert(updated.querySelector(".progress-gain").textContent === "+2.4h", "作業量の増加エフェクト");
+      for (let day = 0; day < 2; day++) get("advanceButton").click();
+      updated = doc.querySelector('[data-id="rel-01"]');
+      assert(updated.classList.contains("completed"), "数日かけてリリース完了");
+      assert(get("todayWork").textContent === "2.0h", "日報に最終日の実作業を表示");
       frame.remove();
     }
     async function testNames() {
@@ -89,6 +116,7 @@
       try {
         await testGuide();
         await testGoalAndEvents();
+        await testWorkTakesMultipleDays();
         await testNames();
         result.textContent = "PASS: 操作ガイド・イベント表示・ゴール・キャラクター";
       } catch (error) {

@@ -196,6 +196,7 @@ body {
 .avatar svg, .task-icon svg { width: 100%; height: 100%; image-rendering: pixelated; }
 .member-info strong { display: block; font-size: 13px; }
 .member-info small { color: #64746b; font-size: 10px; }
+.member-duty { display: block; max-width: 150px; margin-top: 4px; overflow: hidden; color: #36714d; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .level-chip {
   margin-top: 6px;
   display: inline-block;
@@ -238,7 +239,7 @@ body {
   padding-right: 2px;
 }
 .task-card {
-  min-height: 132px;
+  min-height: 174px;
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   gap: 9px;
@@ -268,6 +269,7 @@ body {
 .task-card.urgent .task-icon { background: #f3e5df; color: var(--red); }
 .task-card.release .task-icon { background: #e4ebdf; color: #657d3e; }
 .task-card.urgent:not(.completed) { border-color: #d48e80; animation: alert-border 1.8s steps(2, end) infinite; }
+.task-card.urgent:not(.completed).effect-danger { animation: alert-border 1.8s steps(2, end) infinite, feedback-danger 1.5s ease-out; }
 .task-state { color: #52705c; font-size: 9px; font-weight: 800; white-space: nowrap; }
 .urgent:not(.completed) .task-state { color: #aa4339; }
 .task-content { min-width: 0; }
@@ -435,6 +437,53 @@ body {
 .mission-counter strong { color: #294d37; }
 .mission-note { margin-bottom: 0; }
 .task-card.completed { opacity: 1; background: #e4f2df; border-color: #8ab891; }
+.task-card.assigned { border-top: 4px solid #679b73; padding-top: 8px; }
+.task-card .assign-button:disabled { border-color: #d7ded8; }
+.task-card:not(.completed) .assign-button:not(:disabled) { background: #3a8057; }
+.task-progress { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 7px; min-height: 16px; }
+.progress-label { color: #4d6355; font-size: 9px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.task-progress-track { display: block; height: 10px; padding: 1px; border: 1px solid #becdc0; background: #eef2eb; }
+.task-progress-fill { display: block; width: 0; height: 100%; background: repeating-linear-gradient(90deg, #49825b 0 9px, #76a96d 9px 12px); transition: width .65s cubic-bezier(.2,.8,.2,1); }
+.task-card.urgent .task-progress-fill { background: repeating-linear-gradient(90deg, #bd5a4c 0 9px, #da8d5f 9px 12px); }
+.task-card.completed .task-progress-fill { width: 100%; background: repeating-linear-gradient(90deg, #438c54 0 9px, #76ba68 9px 12px); }
+.task-card.urgent:not(.completed) .task-state { animation: alert-text 1.8s steps(2, end) infinite; }
+.progress-gain { position: absolute; right: 4px; top: -13px; z-index: 1; color: #227043; font-size: 14px; font-weight: 900; opacity: 0; text-shadow: 1px 1px #fff; pointer-events: none; }
+.gain-pop { animation: float-gain 1.15s ease-out; }
+.assignee-row { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 6px; min-height: 16px; color: #52675a; font-size: 9px; }
+.assignee-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unassigned-hint { color: #7d8981; }
+.work-mode { flex: 0 0 auto; color: #3b7850; font-weight: 800; }
+.assign-button { grid-column: 1 / -1; }
+.daily-report { margin-top: 10px; padding: 10px 12px 8px; border: 2px solid #c8d6ca; background: #f8faf2; }
+.report-heading { display: flex; align-items: center; justify-content: space-between; color: #365942; font-size: 11px; }
+.report-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0 5px; }
+.report-numbers > div { padding: 6px 4px; background: #eaf0e5; text-align: center; }
+.report-numbers strong { display: block; color: #315b3c; font-size: 14px; font-variant-numeric: tabular-nums; }
+.report-numbers span { display: block; margin-top: 2px; color: #6b796e; font-size: 8px; }
+.report-numbers .negative-stat { color: #b34e3e; }
+.report-numbers .positive-stat { color: #288147; }
+.work-chart { display: flex; align-items: end; gap: 3px; height: 28px; padding: 2px 3px; background: #e9eee5; }
+.chart-day { flex: 1; height: var(--bar); background: #8fae8c; transition: height .4s ease; }
+.chart-day.current { background: #3d8156; }
+.daily-message { min-height: 24px; margin: 6px 0 0; color: #5d6e61; font-size: 9px; line-height: 1.5; }
+.daily-message.message-success { color: #287044; font-weight: 800; }
+.daily-message.message-warning { color: #a64c3c; font-weight: 800; }
+.mission-checks { display: grid; gap: 4px; margin-top: 8px; color: #8c563d; font-size: 9px; font-weight: 800; }
+.mission-checks .goal-met { color: #2e7b46; }
+.report-flash { animation: report-flash .5s ease-out; }
+.work-pulse { animation: work-pulse .8s ease-out; }
+@keyframes float-gain { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px) scale(1.05); } }
+@keyframes report-flash { 35% { border-color: #5a9c65; box-shadow: 0 0 0 4px #d4e8bd; } 100% { box-shadow: none; } }
+@keyframes work-pulse { 35% { box-shadow: 0 0 0 3px #bedf9e; } 100% { box-shadow: none; } }
+@keyframes alert-text { 50% { color: #d16a42; } }
+@media (max-height: 760px) {
+  .daily-report { padding: 7px 9px 5px; margin-top: 6px; }
+  .report-numbers { margin: 5px 0 3px; }
+  .work-chart { height: 20px; }
+  .daily-message { min-height: 18px; margin-top: 3px; }
+  .education-card { margin-top: 7px; padding: 8px; }
+  .task-card { min-height: 164px; }
+}
 .task-card.completed .task-state { color: #237b44; }
 .effect-success { animation: feedback-success 1.5s ease-out; }
 .effect-danger { animation: feedback-danger 1.5s ease-out; }
@@ -468,7 +517,7 @@ body {
 .result-stats span { padding: 12px; background: #d7e8d2; font-size: 12px; }
 .result-stats strong { display: block; margin-top: 5px; font-size: 17px; }
 @media (prefers-reduced-motion: reduce) {
-  .task-card.urgent:not(.completed), .effect-success, .effect-danger { animation: none; }
+  .task-card.urgent:not(.completed), .task-card.urgent:not(.completed).effect-danger, .task-card.urgent:not(.completed) .task-state, .effect-success, .effect-danger { animation: none; }
 }
 
 .toast {
