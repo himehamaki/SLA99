@@ -47,7 +47,7 @@
       click("helpButton");
       assert(!get("tutorial").hidden, "ガイドを再表示");
       click("tutorialSkip");
-      assert(get("tutorial").hidden && doc.querySelector('[data-id="inc-01"].completed'), "終了後も進行を保持");
+      assert(get("tutorial").hidden && !doc.querySelector('[data-id="inc-01"]'), "完了タスクを隠し、進行を保持");
       assert(!get("incidentLabel") && !get("eventList"), "未解決数とイベントログを表示しない");
       frame.remove();
     }
@@ -63,13 +63,20 @@
       assert(!doc.querySelector('[data-id="inc-02"].completed'), "割り当て直後は未完了");
       assert(doc.querySelector('[data-id="inc-02"] .assignee-row').textContent.includes("着手待ち"), "担当を設定");
       get("advanceButton").click();
-      assert(doc.querySelector('[data-id="inc-02"].completed'), "日を進めて障害対応が完了");
-      assert(get("todayWork").textContent === "3.0h", "日報に実作業時間");
+      assert(!doc.querySelector('[data-id="inc-02"]'), "完了した障害をタスク一覧から隠す");
+      assert(get("todayWork").textContent === "2.3h", "日報に実作業時間");
       assert(get("goalProgress").getAttribute("aria-valuenow") === "1", "1日完了");
       get("advanceButton").click();
-      assert(!doc.querySelector('[data-id="inc-02"]').classList.contains("completed"), "再発した障害を再表示");
+      assert(!doc.querySelector('[data-id="inc-03"]'), "確認前の新着タスクは一覧に出さない");
+      assert(!get("taskArrivalModal").hidden, "新しい営業日に依頼内容をポップアップ");
+      get("arrivalConfirm").click();
+      assert(doc.querySelector('[data-id="inc-03"]'), "受領確認後にタスクを追加");
+      assert(doc.querySelector('[data-id="inc-02"]'), "再発した障害を再表示");
       assert(doc.querySelector('[data-id="inc-02"]').classList.contains("effect-danger"), "再発をタスクのエフェクトで表示");
-      for (let i = 3; i < 30; i++) get("advanceButton").click();
+      for (let i = 3; i < 30; i++) {
+        get("advanceButton").click();
+        if (!get("taskArrivalModal").hidden) get("arrivalConfirm").click();
+      }
       assert(!get("gameScreen").hidden && get("goalLabel").textContent === "あと1日", `30日目はまだプレイできる（${get("dateLabel").textContent} / ${get("goalLabel").textContent}）`);
       get("advanceButton").click();
       assert(!get("resultScreen").hidden && get("gameScreen").hidden, "30日目終了後に結果を表示");
@@ -93,10 +100,38 @@
       assert(!updated.classList.contains("completed"), "1日の作業では8hリリースは完了しない");
       assert(updated.querySelector(".progress-label").textContent === "2.4 / 8h", "スキルと2h夜間枠から進捗を計算");
       assert(updated.querySelector(".progress-gain").textContent === "+2.4h", "作業量の増加エフェクト");
-      for (let day = 0; day < 2; day++) get("advanceButton").click();
+      for (let day = 0; day < 2; day++) {
+        get("advanceButton").click();
+        if (!get("taskArrivalModal").hidden) get("arrivalConfirm").click();
+      }
       updated = doc.querySelector('[data-id="rel-01"]');
-      assert(updated.classList.contains("completed"), "数日かけてリリース完了");
-      assert(get("todayWork").textContent === "2.0h", "日報に最終日の実作業を表示");
+      assert(!updated, "数日かけて完了したリリースを一覧から隠す");
+      assert(get("todayWork").textContent === "1.7h", "日報に最終日の実作業を表示");
+      frame.remove();
+    }
+    async function testWeeklyTraining() {
+      const frame = await newGame();
+      const doc = frame.contentDocument;
+      const get = id => doc.getElementById(id);
+      get("startButton").click();
+      get("storySkip").click();
+      doc.querySelector(".member-card[data-id='brighton']").click();
+      doc.querySelector('[data-id="perm-01"] .assign-button').click();
+      get("mentorSelect").value = "brighton";
+      get("traineeSelect").value = "comet";
+      get("educationButton").click();
+      assert(get("trainingList").textContent.includes("あと7日"), "1週間の育成計画を開始");
+      const nextDay = () => {
+        get("advanceButton").click();
+        if (!get("taskArrivalModal").hidden) get("arrivalConfirm").click();
+      };
+      nextDay();
+      assert(get("todayTraining").textContent === "3h", "毎日3hの育成工数");
+      assert(doc.querySelector('[data-id="perm-01"] .progress-label').textContent === "5.5 / 12h", "育成で減った時間を作業工数に反映");
+      assert(get("trainingList").textContent.includes("あと6日"), "日送りで育成日数を進める");
+      for (let day = 0; day < 6; day++) nextDay();
+      assert(doc.querySelector(".member-card[data-id='comet']").dataset.level === "4", "7日後にレベルを上げる");
+      assert(get("trainingList").textContent.includes("育成計画はありません"), "完了した計画を解放");
       frame.remove();
     }
     async function testNames() {
@@ -117,8 +152,9 @@
         await testGuide();
         await testGoalAndEvents();
         await testWorkTakesMultipleDays();
+        await testWeeklyTraining();
         await testNames();
-        result.textContent = "PASS: 操作ガイド・イベント表示・ゴール・キャラクター";
+        result.textContent = "PASS: 複数日タスク・週次育成・新着確認・30日ゴール";
       } catch (error) {
         result.textContent = `FAIL: ${error.message}`;
         throw error;

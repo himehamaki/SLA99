@@ -103,7 +103,7 @@
           </div>
         </div>
         <p class="panel-hint">② タスクのボタンで仕事を割り当て</p>
-        <div id="taskList" class="task-list"></div>
+        <div id="taskList" class="task-list" tabindex="-1"></div>
       </section>
 
       <aside class="panel event-panel">
@@ -115,16 +115,17 @@
         </div>
         <div class="mission-card">
           <div class="mission-title"><span class="mission-flag" aria-hidden="true">⚑</span><strong>30日間の運用を完了</strong></div>
-          <p>障害に対応し、チームを育てながら最終日を目指そう。</p>
+          <p>障害に対応し、残業コストを抑え、チームを育てながら最終日を目指そう。</p>
           <div class="mission-progress" role="progressbar" aria-label="運用期間の進捗" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" id="goalProgress"><span id="goalBar"></span></div>
           <div class="mission-counter"><span>START</span><strong id="goalProgressText">0 / 30日 完了</strong><span>GOAL</span></div>
-          <div class="mission-checks"><span id="slaGoalCheck">○ SLA 95%以上</span><span id="tasksGoalCheck">○ 8件完了</span></div>
+          <div class="mission-checks"><span id="slaGoalCheck">○ SLA 95%以上</span><span id="tasksGoalCheck">○ 8件完了</span><span id="teamGoalCheck">○ チーム3人以上</span><span id="costGoalCheck">○ 残業コスト20万円以下</span></div>
         </div>
 
         <div class="daily-report" aria-live="polite">
           <div class="report-heading"><span class="eyebrow">TODAY'S SHIFT</span><strong>今日の進捗</strong></div>
           <div class="report-numbers">
-            <div><strong id="todayWork">0.0h</strong><span>作業した時間</span></div>
+            <div><strong id="todayWork">0.0h</strong><span>作業時間</span></div>
+            <div><strong id="todayTraining">0h</strong><span>育成工数</span></div>
             <div><strong id="todayFinished">0件</strong><span>完了タスク</span></div>
             <div><strong id="todaySla">±0.0</strong><span>SLA変動</span></div>
           </div>
@@ -135,19 +136,33 @@
         <div class="education-card">
           <div class="education-heading">
             <div>
-              <span class="eyebrow">SKILL DEVELOPMENT</span>
-              <h3>教育メニュー</h3>
+              <span class="eyebrow">7-DAY TRAINING</span>
+              <h3>育成計画</h3>
             </div>
-            <span id="educationProgress">42%</span>
+            <span>Lv. UP</span>
           </div>
-          <div class="progress-track"><div id="educationBar" class="progress-fill"></div></div>
+          <p class="training-description">開始すると7日間、指導者は毎日1h、受講者は毎日2hの枠を使います。</p>
+          <div id="trainingList" class="training-list"></div>
           <label for="mentorSelect">指導者</label>
           <select id="mentorSelect"></select>
           <label for="traineeSelect">受講者</label>
           <select id="traineeSelect"></select>
-          <button id="educationButton" class="education-button">教育セッションを開始</button>
+          <button id="educationButton" class="education-button">7日間の育成を開始</button>
         </div>
       </aside>
+    </section>
+
+    <section id="taskArrivalModal" class="arrival-overlay" role="dialog" aria-modal="true" aria-labelledby="arrivalTitle" hidden>
+      <div class="arrival-card">
+        <p class="arrival-kicker">NEW WORK ORDER / 新着依頼</p>
+        <div id="arrivalIcon" class="arrival-icon"></div>
+        <p id="arrivalCategory" class="category"></p>
+        <h2 id="arrivalTitle"></h2>
+        <p id="arrivalDetail" class="arrival-detail"></p>
+        <div id="arrivalMeta" class="arrival-meta"></div>
+        <p class="arrival-impact">受領するとタスクボードに追加されます。担当を決めて対応してください。</p>
+        <button id="arrivalConfirm" class="intro-button">内容を確認して受領 ▶</button>
+      </div>
     </section>
 
     <footer class="warning-bar">

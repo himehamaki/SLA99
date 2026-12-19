@@ -21,12 +21,19 @@ const tasks = [
   { id: "inc-02", title: "夜間ジョブ失敗ログ調査", category: "障害一次対応", slot: "day", effort: 3, level: 2, urgent: true, icon: "incident" }
 ];
 
+const incomingTaskWaves = [
+  { day: 3, task: { id: "inc-03", title: "ストレージ逼迫アラート対応", category: "障害一次対応", detail: "ログ領域の空き容量が低下。対応が遅れるとSLAに影響します。", slot: "day", effort: 5, level: 2, urgent: true, icon: "incident" } },
+  { day: 5, task: { id: "rel-02", title: "v2.2 分析基盤リリース", category: "リリース", detail: "開発・保守会議は完了済み。夜間枠を確保して本番適用してください。", slot: "night", effort: 10, level: 3, urgent: false, icon: "release", release: true, meetingReady: true } },
+  { day: 8, task: { id: "perm-02", title: "バックアップ復元手順の改善", category: "障害恒久対応", detail: "直近の復旧作業を見直し、再発時の対応時間を短縮します。", slot: "day", effort: 18, level: 4, urgent: false, icon: "repair" } },
+  { day: 12, task: { id: "inc-04", title: "認証ログ欠損の一次調査", category: "障害一次対応", detail: "認証ログの一部が欠落。原因を切り分け、サービス影響を抑えましょう。", slot: "day", effort: 5, level: 2, urgent: true, icon: "incident" } },
+  { day: 18, task: { id: "annual-02", title: "監査レポートの年度更新", category: "年次作業", detail: "監査提出に向けたレポートを更新。シニアメンバーの計画配置が必要です。", slot: "day", effort: 20, level: 4, urgent: false, icon: "archive" } }
+];
+
 const state = {
   day: 1,
   selectedMember: null,
   sla: 99.2,
   overtimeCost: 84000,
-  education: 42,
   completed: new Set(),
   vacancies: 0,
   recruits: 0,
@@ -34,12 +41,19 @@ const state = {
   daysCompleted: 0,
   tasksCompletedTotal: 0,
   workToday: 0,
+  trainingHoursToday: 0,
   tasksFinishedToday: 0,
+  hoursSpentToday: 0,
   slaChangeToday: 0,
-  workHistory: []
+  workHistory: [],
+  trainings: [],
+  incomingQueue: [],
+  discoveredTaskIds: new Set(),
+  pendingRecurrenceAlert: false
 };
 
 tasks.forEach(task => {
+  task.available = true;
   task.progress = 0;
   task.assignees = [];
   task.workToday = 0;
@@ -86,7 +100,7 @@ let tutorialPage = -1;
 const tutorialPages = [
   { title: "① メンバーを選ぼう", text: "左のメンバーをクリック。Lvと、日中・会議・夜間の残り時間を確認しましょう。", target: () => document.querySelector(".member-card") },
   { title: "② 担当を割り当てよう", text: "中央の障害タスクの「担当に追加」を押しましょう。これは作業計画です。まだ完了ではありません。", target: () => document.querySelector(".task-card.urgent:not(.completed) .assign-button") || document.querySelector(".task-card:not(.completed) .assign-button") },
-  { title: "③ 教育も仕事も、時間を使う", text: "右側の教育はすぐに効果が出ますが、選んだメンバーの時間を使います。タスク担当に加え、時間の使い道を考えましょう。", target: () => document.querySelector(".education-card") },
+  { title: "③ 7日間の育成計画", text: "指導者と受講者を選んで計画を開始すると、7日間毎日、指導者1h・受講者2hが仕事に使えなくなります。期間終了後に受講者のLvが1上がります。", target: () => document.querySelector(".education-card") },
   { title: "④ 日を進めて仕事を動かす", text: "「1日進める」と担当者が作業し、タスクの進捗・作業時間・SLAが更新されます。長い仕事は複数日に分けて進みます。SLA95%以上・タスク8件完了を目指そう。", target: () => document.getElementById("advanceButton") }
 ];
 
@@ -192,34 +206,71 @@ function renderMembers() {
   const traineeSelect = document.getElementById("traineeSelect");
   const mentor = mentorSelect.value;
   const trainee = traineeSelect.value;
-  mentorSelect.innerHTML = members.filter(m => m.level >= 4).map(m => `<option value="${m.id}">${m.name}（Lv.${m.level}）</option>`).join("");
-  traineeSelect.innerHTML = members.filter(m => m.level < 5).map(m => `<option value="${m.id}">${m.name}（Lv.${m.level}）</option>`).join("");
+  const eligible = member => !state.trainings.some(training => training.mentorId === member.id || training.traineeId === member.id);
+  const mentors = members.filter(member => member.level >= 4 && eligible(member));
+  const trainees = members.filter(member => member.level < 5 && eligible(member));
+  mentorSelect.innerHTML = mentors.length
+    ? mentors.map(m => `<option value="${m.id}">${m.name}（Lv.${m.level}）</option>`).join("")
+    : '<option value="">指導者なし</option>';
+  traineeSelect.innerHTML = trainees.length
+    ? trainees.map(m => `<option value="${m.id}">${m.name}（Lv.${m.level}）</option>`).join("")
+    : '<option value="">受講者なし</option>';
   if ([...mentorSelect.options].some(option => option.value === mentor)) mentorSelect.value = mentor;
   if ([...traineeSelect.options].some(option => option.value === trainee)) traineeSelect.value = trainee;
+  mentorSelect.disabled = mentors.length === 0;
+  traineeSelect.disabled = trainees.length === 0;
+  document.getElementById("educationButton").disabled = mentors.length === 0 || trainees.length === 0;
+  renderTrainingPlan();
 }
 
 function memberTaskLabel(member) {
   const task = tasks.find(item => !state.completed.has(item.id)
-    && item.assignees.includes(member.id));
-  return task ? `<span class="member-duty">▶ ${task.title} / ${slotLabel(task.slot)}</span>` : "";
+    && item.available && item.assignees.includes(member.id));
+  const training = state.trainings.find(item => item.mentorId === member.id || item.traineeId === member.id);
+  const taskLabel = task ? `<span class="member-duty">▶ ${task.title} / ${slotLabel(task.slot)}</span>` : "";
+  const trainingLabel = training
+    ? `<span class="member-training">★ 育成中・あと${training.daysRemaining}日</span>`
+    : "";
+  return taskLabel + trainingLabel;
+}
+
+function renderTrainingPlan() {
+  const list = document.getElementById("trainingList");
+  list.innerHTML = state.trainings.length
+    ? state.trainings.map(training => {
+      const mentor = members.find(member => member.id === training.mentorId);
+      const trainee = members.find(member => member.id === training.traineeId);
+      if (!mentor || !trainee) return "";
+      const progress = (7 - training.daysRemaining) / 7 * 100;
+      return `<div class="training-project">
+        <div><strong>${trainee.name}</strong> <span>Lv.${trainee.level} → Lv.${trainee.level + 1}</span></div>
+        <small>指導 ${mentor.name} ・ あと${training.daysRemaining}日</small>
+        <div class="training-track"><span style="width:${progress}%"></span></div>
+      </div>`;
+    }).join("")
+    : '<p class="training-empty">育成計画はありません。計画は7日間続きます。</p>';
 }
 
 function renderTasks(filter = "all") {
   const list = document.getElementById("taskList");
-  const visible = tasks.filter(task => filter === "all" || (filter === "urgent" ? task.urgent : !task.urgent));
+  const visible = tasks.filter(task => task.available && !state.completed.has(task.id)
+    && (filter === "all" || (filter === "urgent" ? task.urgent : !task.urgent)));
+  if (!visible.length) {
+    list.innerHTML = '<div class="queue-empty">未完了タスクはありません。次の依頼を待ちましょう。</div>';
+    return;
+  }
   list.innerHTML = visible.map(task => {
-    const completed = state.completed.has(task.id);
     const assignedNames = task.assignees
       .map(id => members.find(member => member.id === id)?.name)
       .filter(Boolean);
     const progressPercent = Math.min(100, task.progress / task.effort * 100);
-    const canAssign = state.selectedMember && !completed;
+    const canAssign = state.selectedMember && !state.completed.has(task.id);
     const selectedAssigned = task.assignees.includes(state.selectedMember);
     return `
-      <article class="task-card ${task.urgent ? "urgent" : ""} ${task.release ? "release" : ""} ${task.assignees.length ? "assigned" : ""} ${completed ? "completed" : ""}" data-id="${task.id}">
+      <article class="task-card ${task.urgent ? "urgent" : ""} ${task.release ? "release" : ""} ${task.assignees.length ? "assigned" : ""}" data-id="${task.id}">
         <div class="task-icon">${pixelArt(taskArt[task.icon], taskColors)}</div>
         <div class="task-content">
-          <div class="task-top"><span class="category">${task.category}</span><span class="task-state">${taskStateLabel(task, completed)}</span></div>
+          <div class="task-top"><span class="category">${task.category}</span><span class="task-state">${taskStateLabel(task, false)}</span></div>
           <h3>${task.title}</h3>
           <div class="task-meta"><span>工数 ${task.effort}h</span><span>${slotLabel(task.slot)}枠</span><span>Lv.${task.level}以上</span></div>
         </div>
@@ -232,9 +283,7 @@ function renderTasks(filter = "all") {
         <div class="assignee-row">${assignedNames.length
           ? `<span>担当: ${assignedNames.join("・")}</span><span class="work-mode">${task.progress ? "作業中" : "着手待ち"}</span>`
           : `<span class="unassigned-hint">担当者なし</span>`}</div>
-        ${completed
-          ? `<button class="assign-button" disabled>✓ 完了</button>`
-          : `<button class="assign-button" data-assign="${task.id}" ${canAssign ? "" : "disabled"}>${!state.selectedMember ? "メンバーを選択" : selectedAssigned ? "担当から外す" : "担当に追加 ＋"}</button>`}
+        <button class="assign-button" data-assign="${task.id}" ${canAssign ? "" : "disabled"}>${!state.selectedMember ? "メンバーを選択" : selectedAssigned ? "担当から外す" : "担当に追加 ＋"}</button>
       </article>`;
   }).join("");
   list.querySelectorAll(".assign-button[data-assign]").forEach(button => button.addEventListener("click", () => assignTask(button.dataset.assign)));
@@ -314,6 +363,7 @@ function workOnTasks() {
       member[task.slot] = Math.max(0, availableHours - hoursUsed);
       remaining -= contribution;
       worked += contribution;
+      state.hoursSpentToday += hoursUsed;
       if (task.slot === "night") member.fatigue = Math.min(100, member.fatigue + 8);
     }
 
@@ -344,7 +394,8 @@ function workOnTasks() {
 }
 
 function renderDailyReport() {
-  document.getElementById("todayWork").textContent = `${state.workToday.toFixed(1)}h`;
+  document.getElementById("todayWork").textContent = `${state.hoursSpentToday.toFixed(1)}h`;
+  document.getElementById("todayTraining").textContent = `${state.trainingHoursToday}h`;
   document.getElementById("todayFinished").textContent = `${state.tasksFinishedToday}件`;
   const delta = state.slaChangeToday;
   const deltaText = `${delta > 0 ? "+" : ""}${delta.toFixed(1)}`;
@@ -357,11 +408,14 @@ function renderDailyReport() {
     `<span class="chart-day ${index === recent.length - 1 ? "current" : ""}" style="--bar:${Math.max(4, hours / maxWork * 100)}%" title="${hours.toFixed(1)}h"></span>`
   ).join("");
 
+  const taskProgress = `工数${state.workToday.toFixed(1)}h進捗`;
   const message = state.tasksFinishedToday
-    ? `${state.tasksFinishedToday}件完了！ ${state.workToday.toFixed(1)}hぶんの仕事が進みました。`
+    ? `${state.tasksFinishedToday}件完了！ ${taskProgress} / 作業${state.hoursSpentToday.toFixed(1)}h・育成${state.trainingHoursToday}h。`
     : state.workToday
-      ? `${state.workToday.toFixed(1)}h進行。担当を続けると、仕事は翌日も進みます。`
-      : "作業担当なし。タスクにメンバーを割り当ててから日を進めよう。";
+      ? `${taskProgress} / 作業${state.hoursSpentToday.toFixed(1)}h。担当を続けると翌日も進みます。`
+      : state.trainingHoursToday
+        ? `育成に${state.trainingHoursToday}hを投資。7日後にスキルが上がります。`
+        : "作業担当なし。タスクにメンバーを割り当ててから日を進めよう。";
   document.getElementById("dailyMessage").textContent = message;
   document.getElementById("dailyMessage").className = `daily-message ${state.tasksFinishedToday ? "message-success" : state.slaChangeToday < 0 ? "message-warning" : ""}`;
   document.querySelector(".daily-report").classList.remove("report-flash");
@@ -389,8 +443,6 @@ function updateStatus() {
   const completedDays = Math.min(state.daysCompleted, 30);
   document.getElementById("slaLabel").textContent = `${state.sla.toFixed(1)}%`;
   document.getElementById("costLabel").textContent = `¥${state.overtimeCost.toLocaleString("ja-JP")}`;
-  document.getElementById("educationProgress").textContent = `${state.education}%`;
-  document.getElementById("educationBar").style.width = `${state.education}%`;
   document.getElementById("dateLabel").textContent = `${state.day}日目`;
   document.getElementById("goalLabel").textContent = `あと${30 - completedDays}日`;
   document.getElementById("goalProgressText").textContent = `${completedDays} / 30日 完了`;
@@ -398,11 +450,17 @@ function updateStatus() {
   document.getElementById("goalProgress").setAttribute("aria-valuenow", completedDays);
   const slaGoalMet = state.sla >= 95;
   const taskGoalMet = state.tasksCompletedTotal >= 8;
+  const teamGoalMet = members.length >= 3;
+  const costGoalMet = state.overtimeCost <= 200000;
   document.getElementById("slaGoalCheck").textContent = `${slaGoalMet ? "✓" : "○"} SLA 95%以上（${state.sla.toFixed(1)}%）`;
   document.getElementById("slaGoalCheck").classList.toggle("goal-met", slaGoalMet);
   document.getElementById("tasksGoalCheck").textContent = `${taskGoalMet ? "✓" : "○"} 8件完了（${state.tasksCompletedTotal}/8件）`;
   document.getElementById("tasksGoalCheck").classList.toggle("goal-met", taskGoalMet);
-  const urgent = tasks.some(task => task.urgent && !state.completed.has(task.id));
+  document.getElementById("teamGoalCheck").textContent = `${teamGoalMet ? "✓" : "○"} チーム3人以上（${members.length}人）`;
+  document.getElementById("teamGoalCheck").classList.toggle("goal-met", teamGoalMet);
+  document.getElementById("costGoalCheck").textContent = `${costGoalMet ? "✓" : "○"} 残業コスト20万円以下（¥${state.overtimeCost.toLocaleString("ja-JP")}）`;
+  document.getElementById("costGoalCheck").classList.toggle("goal-met", costGoalMet);
+  const urgent = tasks.some(task => task.available && task.urgent && !state.completed.has(task.id));
   document.getElementById("warningText").textContent = urgent ? "赤く点滅する障害タスクを確認しましょう" : "メンバーを選び、次のタスクを割り当てましょう";
   renderDailyReport();
 }
@@ -415,6 +473,101 @@ function showToast(text) {
   showToast.timer = setTimeout(() => toast.classList.remove("show"), 3000);
 }
 
+function startTraining() {
+  const mentor = members.find(member => member.id === document.getElementById("mentorSelect").value);
+  const trainee = members.find(member => member.id === document.getElementById("traineeSelect").value);
+  if (!mentor || !trainee) return showToast("指導者と受講者を選択してください");
+  if (mentor.id === trainee.id || mentor.level < 4 || trainee.level >= 5) return showToast("育成条件に合う指導者・受講者を選んでください");
+  if (state.trainings.some(training => training.mentorId === mentor.id || training.traineeId === mentor.id
+    || training.mentorId === trainee.id || training.traineeId === trainee.id)) {
+    return showToast("選んだメンバーは別の育成計画に参加中です");
+  }
+  state.trainings.push({ mentorId: mentor.id, traineeId: trainee.id, daysRemaining: 7 });
+  renderMembers();
+  showToast(`${trainee.name}の育成を開始。次の7日間、毎日3hを使います`);
+  if (tutorialPage === 2) tutorialPage = 3;
+  showTutorial();
+}
+
+function processTrainingDay() {
+  const active = [];
+  const completed = [];
+  for (const training of state.trainings) {
+    const mentor = members.find(member => member.id === training.mentorId);
+    const trainee = members.find(member => member.id === training.traineeId);
+    if (!mentor || !trainee) continue;
+
+    mentor.day = Math.max(0, mentor.day - 1);
+    trainee.day = Math.max(0, trainee.day - 2);
+    state.trainingHoursToday += 3;
+    training.daysRemaining -= 1;
+    if (training.daysRemaining > 0) {
+      active.push(training);
+      continue;
+    }
+
+    trainee.level += 1;
+    trainee.skills = ({
+      2: "一次対応補助",
+      3: "月次 / 定型リリース",
+      4: "恒久対応 / 教育可",
+      5: "リード / 教育可"
+    })[trainee.level];
+    completed.push({ trainee, mentor });
+  }
+  state.trainings = active;
+  return completed;
+}
+
+function queueTaskArrivals(day) {
+  for (const wave of incomingTaskWaves) {
+    if (wave.day !== day || state.discoveredTaskIds.has(wave.task.id)) continue;
+    state.discoveredTaskIds.add(wave.task.id);
+    state.incomingQueue.push(wave.task);
+  }
+  showNextTaskArrival();
+}
+
+function showNextTaskArrival() {
+  const task = state.incomingQueue[0];
+  const modal = document.getElementById("taskArrivalModal");
+  if (!task) {
+    modal.hidden = true;
+    return;
+  }
+  if (tutorialPage >= 0) {
+    tutorialPage = -1;
+    showTutorial();
+  }
+  document.getElementById("arrivalIcon").innerHTML = pixelArt(taskArt[task.icon], taskColors);
+  document.getElementById("arrivalCategory").textContent = task.category;
+  document.getElementById("arrivalTitle").textContent = task.title;
+  document.getElementById("arrivalDetail").textContent = task.detail;
+  document.getElementById("arrivalMeta").innerHTML = `<span>工数 ${task.effort}h</span><span>${slotLabel(task.slot)}枠</span><span>Lv.${task.level}以上</span>${task.urgent ? "<span>⚠ 優先対応</span>" : ""}`;
+  modal.hidden = false;
+  document.getElementById("arrivalConfirm").focus();
+}
+
+document.getElementById("arrivalConfirm").addEventListener("click", () => {
+  const arriving = state.incomingQueue.shift();
+  if (!arriving) return showNextTaskArrival();
+  tasks.push({ ...arriving, available: true, progress: 0, assignees: [], workToday: 0, missedDays: 0 });
+  updateStatus();
+  document.querySelector('[data-filter="all"]').click();
+  renderTasks("all");
+  const card = document.querySelector(`.task-card[data-id="${arriving.id}"]`);
+  if (card) card.classList.add("new-arrival");
+  showToast(`新着タスク「${arriving.title}」を受領しました`);
+  if (state.pendingRecurrenceAlert) {
+    document.querySelector('.task-card[data-id="inc-02"]')?.classList.add("effect-danger");
+    state.pendingRecurrenceAlert = false;
+  }
+  showNextTaskArrival();
+  if (!state.incomingQueue.length) {
+    document.getElementById("taskList").focus?.();
+  }
+});
+
 document.querySelectorAll(".filter").forEach(button => button.addEventListener("click", () => {
   document.querySelectorAll(".filter").forEach(item => item.classList.remove("active"));
   button.classList.add("active");
@@ -422,26 +575,7 @@ document.querySelectorAll(".filter").forEach(button => button.addEventListener("
   showTutorial();
 }));
 
-document.getElementById("educationButton").addEventListener("click", () => {
-  const mentor = members.find(member => member.id === document.getElementById("mentorSelect").value);
-  const trainee = members.find(member => member.id === document.getElementById("traineeSelect").value);
-  if (!mentor || !trainee) return showToast("指導者と受講者を選択してください");
-  if (mentor.id === trainee.id) return showToast("指導者と受講者を別にしてください");
-  if (mentor.day < 1 || trainee.day < 2) return showToast("教育に必要な日中枠が不足しています");
-  mentor.day -= 1;
-  trainee.day -= 2;
-  state.education = Math.min(100, state.education + 8);
-  if (state.education >= 100 && trainee.level < 5) {
-    trainee.level += 1;
-    trainee.skills = trainee.level >= 4 ? "定型リリース / 教育可" : "通常業務対応可能";
-    state.education = 0;
-  }
-  updateStatus();
-  renderMembers();
-  signal(document.querySelector(`.member-card[data-id="${trainee.id}"]`), `${mentor.name}が${trainee.name}を指導しました`);
-  if (tutorialPage === 2) tutorialPage = 3;
-  showTutorial();
-});
+document.getElementById("educationButton").addEventListener("click", startTraining);
 
 document.getElementById("recruitButton").addEventListener("click", () => {
   if (members.length >= 6) return showToast("チームが上限です");
@@ -467,7 +601,8 @@ function finishGame() {
   document.getElementById("resultCost").textContent = `¥${state.overtimeCost.toLocaleString("ja-JP")}`;
   document.getElementById("resultMembers").textContent = `${members.length}人`;
   const rank = state.sla >= 95 && state.tasksCompletedTotal >= 8 && members.length >= 3
-    ? "S — SLA・業務量・チーム、すべて目標達成！"
+    && state.overtimeCost <= 200000
+    ? "S — SLA・業務量・チーム・コスト、すべて目標達成！"
     : state.sla >= 90 && state.tasksCompletedTotal >= 5
       ? "A — 安定した運用を達成！"
       : state.sla >= 80
@@ -482,11 +617,14 @@ function finishGame() {
 document.getElementById("advanceButton").addEventListener("click", () => {
   if (state.finished) return;
   state.workToday = 0;
+  state.hoursSpentToday = 0;
+  state.trainingHoursToday = 0;
   state.tasksFinishedToday = 0;
   state.slaChangeToday = 0;
+  const completedTrainings = processTrainingDay();
   const { results, missedUrgent } = workOnTasks();
   state.daysCompleted += 1;
-  state.workHistory.push(state.workToday);
+  state.workHistory.push(state.hoursSpentToday + state.trainingHoursToday);
   if (state.workHistory.length > 10) state.workHistory.shift();
   const recurringTask = tasks.find(task => task.id === "inc-02");
   const nextDay = state.daysCompleted < 30 ? state.day + 1 : state.day;
@@ -515,10 +653,21 @@ document.getElementById("advanceButton").addEventListener("click", () => {
     member.night = member.fatigue >= 70 ? 1 : 3;
     member.fatigue = Math.max(0, member.fatigue - 4);
   }
+  const activeMemberIds = new Set(members.map(member => member.id));
+  const cancelledTrainings = state.trainings.length - state.trainings.filter(training =>
+    activeMemberIds.has(training.mentorId) && activeMemberIds.has(training.traineeId)
+  ).length;
+  state.trainings = state.trainings.filter(training =>
+    activeMemberIds.has(training.mentorId) && activeMemberIds.has(training.traineeId)
+  );
   updateStatus();
   renderMembers();
   renderTasks(document.querySelector(".filter.active").dataset.filter);
   animateWork(results);
+  for (const { trainee } of completedTrainings) {
+    signal(document.querySelector(`.member-card[data-id="${trainee.id}"]`), `${trainee.name}がLv.${trainee.level}に成長しました`);
+  }
+  if (cancelledTrainings) showToast("メンバー離脱により育成計画が中止されました");
   if (departed.length) signal(document.getElementById("recruitButton"), `${departed.join("、")}が離脱しました。新人を投入できます`, "danger");
   if (missedUrgent.length) {
     for (const task of missedUrgent) {
@@ -526,16 +675,21 @@ document.getElementById("advanceButton").addEventListener("click", () => {
     }
     if (!results.length) showToast(`障害対応が遅れ、SLAが${state.slaChangeToday.toFixed(1)}低下しました`);
   } else if (results.length) {
-    showToast(`${state.workToday.toFixed(1)}h作業、${state.tasksFinishedToday}件完了`);
+    showToast(`工数${state.workToday.toFixed(1)}h進捗、${state.tasksFinishedToday}件完了`);
   } else {
     showToast("本日の作業はありません。担当を割り当ててから日を進めましょう");
   }
   if (recurring) {
-    document.querySelector('.task-card[data-id="inc-02"]')?.classList.add("effect-danger");
-    showToast("障害が再発！決済・ジョブの対応を確認してください");
+    if (state.incomingQueue.length || incomingTaskWaves.some(wave => wave.day === state.day)) {
+      state.pendingRecurrenceAlert = true;
+    } else {
+      document.querySelector('.task-card[data-id="inc-02"]')?.classList.add("effect-danger");
+      showToast("障害が再発！決済・ジョブの対応を確認してください");
+    }
   }
   if (tutorialPage === 3) endTutorial();
   else showTutorial();
+  queueTaskArrivals(state.day);
   if (state.daysCompleted === 30) finishGame();
 });
 document.getElementById("restartButton").addEventListener("click", () => window.location.reload());

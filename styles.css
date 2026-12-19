@@ -340,9 +340,16 @@ body {
 .education-card { margin-top: 12px; padding: 12px; border: 2px solid #ccd6ce; border-radius: 0; background: #edf1ec; }
 .education-heading { display: flex; justify-content: space-between; align-items: flex-start; }
 .education-heading h3 { margin: 2px 0 8px; font-size: 12px; }
-.education-heading > span { color: var(--green); font-size: 11px; font-weight: 800; }
-.progress-track { height: 5px; margin-bottom: 9px; border-radius: 3px; background: #dce3dc; overflow: hidden; }
-.progress-fill { width: 42%; height: 100%; border-radius: 3px; background: var(--green); transition: width .25s; }
+.education-heading > span { color: var(--green); font-size: 9px; font-weight: 800; }
+.training-description { margin: 3px 0 7px; color: #52675a; font-size: 9px; line-height: 1.5; }
+.training-list { max-height: 90px; overflow-y: auto; }
+.training-empty { margin: 5px 0; color: #738078; font-size: 9px; }
+.training-project { margin: 5px 0; padding: 6px; border: 1px solid #cbd9cc; background: #f9fbf5; }
+.training-project > div:first-child { display: flex; justify-content: space-between; gap: 5px; font-size: 9px; }
+.training-project > div:first-child span, .training-project small { color: #5e7263; font-size: 8px; }
+.training-project small { display: block; margin-top: 3px; }
+.training-track { height: 6px; margin-top: 5px; background: #e2e9df; }
+.training-track span { display: block; height: 100%; background: #598c60; transition: width .3s; }
 .education-card label { display: block; margin: 5px 0 3px; color: var(--muted); font-size: 8px; }
 .education-card select {
   width: 100%;
@@ -367,6 +374,8 @@ body {
   font-weight: 800;
   cursor: pointer;
 }
+.education-button:disabled { border-color: #b7c1b9; background: #cbd3cc; color: #68756c; cursor: not-allowed; }
+.member-training { display: block; margin-top: 3px; color: #956b28; font-size: 8px; font-weight: 800; }
 
 .warning-bar {
   display: flex;
@@ -470,6 +479,30 @@ body {
 .daily-message.message-warning { color: #a64c3c; font-weight: 800; }
 .mission-checks { display: grid; gap: 4px; margin-top: 8px; color: #8c563d; font-size: 9px; font-weight: 800; }
 .mission-checks .goal-met { color: #2e7b46; }
+.event-panel { overflow-y: auto; }
+.daily-report { padding: 8px 9px 6px; }
+.report-numbers { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 6px 0 4px; }
+.report-numbers > div { padding: 5px 2px; }
+.report-numbers strong { font-size: 12px; }
+.report-numbers span { font-size: 7px; }
+.daily-message { min-height: 20px; margin-top: 4px; }
+.mission-card { padding: 10px 12px; }
+.mission-card > p { margin: 5px 0; }
+.mission-checks { margin-top: 6px; }
+.new-arrival { animation: arrival-glow 1.6s ease-out; }
+@keyframes arrival-glow { 30% { box-shadow: 0 0 0 5px #f4cb69; } 100% { box-shadow: none; } }
+.queue-empty { grid-column: 1 / -1; padding: 30px 16px; border: 2px dashed #cbd6cc; color: #6d7f72; background: #f7faf4; font-size: 12px; text-align: center; }
+.arrival-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(15, 29, 23, .72); }
+.arrival-card { width: min(100%, 500px); padding: 24px; border: 4px solid #5b8062; background: #f4f7e9; box-shadow: 9px 9px 0 #111e17; text-align: center; }
+.arrival-kicker { color: #648265; font-size: 10px; font-weight: 900; letter-spacing: 2px; }
+.arrival-icon { width: 58px; height: 58px; margin: 16px auto 8px; padding: 8px; border: 2px solid #bacab6; background: #fff; }
+.arrival-icon svg { width: 100%; height: 100%; image-rendering: pixelated; }
+.arrival-card h2 { margin: 6px 0 10px; color: #294d37; font-size: 22px; }
+.arrival-detail { color: #4e6755; font-size: 13px; line-height: 1.7; }
+.arrival-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin: 14px 0; }
+.arrival-meta span { padding: 6px 8px; background: #e4ecdd; color: #425f49; font-size: 10px; font-weight: 800; }
+.arrival-impact { padding: 8px; background: #e7eee0; color: #536a58; font-size: 10px; }
+.arrival-card .intro-button { margin-top: 10px; }
 .report-flash { animation: report-flash .5s ease-out; }
 .work-pulse { animation: work-pulse .8s ease-out; }
 @keyframes float-gain { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px) scale(1.05); } }
@@ -482,6 +515,8 @@ body {
   .work-chart { height: 20px; }
   .daily-message { min-height: 18px; margin-top: 3px; }
   .education-card { margin-top: 7px; padding: 8px; }
+  .training-description { margin: 2px 0 4px; }
+  .training-list { max-height: 60px; }
   .task-card { min-height: 164px; }
 }
 .task-card.completed .task-state { color: #237b44; }
