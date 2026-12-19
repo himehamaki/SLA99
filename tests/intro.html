@@ -1,19 +1,14 @@
 <!doctype html>
 <html lang="ja">
-<head>
-  <meta charset="utf-8">
-  <title>SLA99 導入テスト</title>
-</head>
+<head><meta charset="utf-8"><title>SLA99 動作テスト</title></head>
 <body>
-  <h1>導入テスト</h1>
+  <h1>動作テスト</h1>
   <pre id="result">実行中...</pre>
   <script>
     const result = document.getElementById("result");
-
     function assert(condition, message) {
       if (!condition) throw new Error(message);
     }
-
     function newGame() {
       return new Promise(resolve => {
         const frame = document.createElement("iframe");
@@ -23,8 +18,7 @@
         document.body.appendChild(frame);
       });
     }
-
-    async function testIntro() {
+    async function testGuide() {
       const frame = await newGame();
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
@@ -32,34 +26,58 @@
 
       assert(!get("introScreen").hidden && get("gameScreen").hidden, "最初はタイトル画面");
       click("startButton");
-      assert(get("storyLabel").textContent === "OPENING / 01", "オープニングを表示");
+      assert(!get("storyScreen").hidden, "オープニングを表示");
       click("storyBack");
       assert(!get("titleScreen").hidden, "タイトル画面に戻る");
       click("startButton");
       click("storyNext");
-      assert(get("storyLabel").textContent === "TUTORIAL / 01", "チュートリアルを表示");
-      click("storyNext");
-      click("storyBack");
-      assert(get("storyLabel").textContent === "TUTORIAL / 01", "前の説明に戻る");
-      click("storyNext");
-      click("storyNext");
-      click("storyNext");
-      assert(!get("gameScreen").hidden, "運用を開始");
+      assert(!get("gameScreen").hidden && !get("tutorial").hidden, "実画面でガイドを表示");
+      assert(doc.querySelector(".member-card.guide-target"), "メンバーを強調");
       doc.querySelector(".member-card").click();
+      assert(doc.querySelector('[data-assign="inc-01"].guide-target'), "割り当てを強調");
       doc.querySelector('[data-assign="inc-01"]').click();
-      assert(get("incidentLabel").textContent === "1件", "タスクを割り当て");
+      assert(doc.querySelector('[data-id="inc-01"].completed'), "タスク完了");
+      assert(doc.querySelector(".education-card.guide-target"), "教育を強調");
+      get("educationButton").click();
+      assert(get("advanceButton").classList.contains("guide-target"), "日次進行を強調");
+      click("advanceButton");
+      assert(get("tutorial").hidden, "ガイドを終了");
+      assert(get("dateLabel").textContent === "2日目", "ガイド中に1日進める");
       click("helpButton");
-      assert(get("storyLabel").textContent === "TUTORIAL / 01", "操作説明を再表示");
-      click("storySkip");
-      assert(!get("gameScreen").hidden && get("incidentLabel").textContent === "1件", "スキップ後も進行を保持");
+      assert(!get("tutorial").hidden, "ガイドを再表示");
+      click("tutorialSkip");
+      assert(get("tutorial").hidden && doc.querySelector('[data-id="inc-01"].completed'), "終了後も進行を保持");
+      assert(!get("incidentLabel") && !get("eventList"), "未解決数とイベントログを表示しない");
       frame.remove();
     }
-
+    async function testGoalAndEvents() {
+      const frame = await newGame();
+      const doc = frame.contentDocument;
+      const get = id => doc.getElementById(id);
+      get("startButton").click();
+      get("storySkip").click();
+      assert(get("goalProgress").getAttribute("aria-valuenow") === "0", "最初は0日完了");
+      doc.querySelector(".member-card").click();
+      doc.querySelector('[data-assign="inc-02"]').click();
+      assert(doc.querySelector('[data-id="inc-02"].completed'), "障害に対応");
+      get("advanceButton").click();
+      assert(get("goalProgress").getAttribute("aria-valuenow") === "1", "1日完了");
+      get("advanceButton").click();
+      assert(!doc.querySelector('[data-id="inc-02"]').classList.contains("completed"), "再発した障害を再表示");
+      assert(doc.querySelector('[data-id="inc-02"]').classList.contains("effect-danger"), "再発をタスクのエフェクトで表示");
+      for (let i = 3; i < 30; i++) get("advanceButton").click();
+      assert(!get("gameScreen").hidden && get("goalLabel").textContent === "あと1日", "30日目はまだプレイできる");
+      get("advanceButton").click();
+      assert(!get("resultScreen").hidden && get("gameScreen").hidden, "30日目終了後に結果を表示");
+      assert(get("resultSla").textContent.includes("%"), "結果にSLAを表示");
+      frame.remove();
+    }
     async function testNames() {
       const frame = await newGame();
       const doc = frame.contentDocument;
       const names = () => [...doc.querySelectorAll(".member-info strong")].map(element => element.textContent);
       assert(names().join(",") === "ブライトン太田,コメット高田,ビスケット村井,ネオン山吹", "初期メンバー名");
+      assert(doc.querySelector(".avatar svg") && doc.querySelector(".task-icon svg"), "メンバーとタスクに絵を表示");
       doc.getElementById("startButton").click();
       doc.getElementById("storySkip").click();
       doc.getElementById("recruitButton").click();
@@ -67,12 +85,12 @@
       assert(names().slice(-2).join(",") === "ポラリス桐谷,ミント小野", "新人の名前にバリエーションがある");
       frame.remove();
     }
-
     (async () => {
       try {
-        await testIntro();
+        await testGuide();
+        await testGoalAndEvents();
         await testNames();
-        result.textContent = "PASS: 導入・操作説明・キャラクター名";
+        result.textContent = "PASS: 操作ガイド・イベント表示・ゴール・キャラクター";
       } catch (error) {
         result.textContent = `FAIL: ${error.message}`;
         throw error;

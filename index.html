@@ -24,13 +24,16 @@
         <p class="intro-note">まずはオープニングと操作説明から始まります</p>
       </section>
       <section id="storyScreen" class="story-screen" aria-labelledby="storyHeading" hidden>
-        <p id="storyLabel" class="story-label"></p>
-        <h2 id="storyHeading" tabindex="-1"></h2>
-        <div id="storyBody" class="story-body"></div>
+        <p id="storyLabel" class="story-label">OPENING / 01</p>
+        <h2 id="storyHeading" tabindex="-1">運用チームへ、ようこそ。</h2>
+        <div id="storyBody" class="story-body">
+          <p>あなたはシステム運用チームの新しいリーダー。</p>
+          <p>障害対応、定常作業、リリース、そしてメンバーの育成。<br>限られた時間をやりくりして、30日間の運用をやり遂げよう。</p>
+        </div>
         <div class="story-actions">
           <button id="storyBack" class="intro-secondary">◀ 戻る</button>
           <button id="storySkip" class="intro-secondary">説明をスキップ</button>
-          <button id="storyNext" class="intro-button">次へ ▶</button>
+          <button id="storyNext" class="intro-button">操作ガイドへ ▶</button>
         </div>
       </section>
       <div class="intro-footer"><span>PLAYER 01 : 運用チームのリーダー</span><span>© SLA99</span></div>
@@ -58,8 +61,8 @@
           <strong id="slaLabel" class="accent">99.2%</strong>
         </div>
         <div class="status-item">
-          <span>未解決</span>
-          <strong id="incidentLabel">2件</strong>
+          <span>ゴールまで</span>
+          <strong id="goalLabel">あと30日</strong>
         </div>
         <div class="status-item">
           <span>残業コスト</span>
@@ -82,6 +85,7 @@
           </div>
           <span id="memberCount" class="count-badge">4人</span>
         </div>
+        <p class="panel-hint">① メンバーを選択（ゲージは残り時間 / h）</p>
         <div id="memberList" class="member-list"></div>
         <button id="recruitButton" class="recruit-button">＋ 新人を投入</button>
       </aside>
@@ -98,17 +102,24 @@
             <button class="filter" data-filter="planned">計画</button>
           </div>
         </div>
+        <p class="panel-hint">② タスクのボタンで仕事を割り当て</p>
         <div id="taskList" class="task-list"></div>
       </section>
 
       <aside class="panel event-panel">
         <div class="panel-heading">
           <div>
-            <span class="eyebrow">ACTIVITY</span>
-            <h2>イベント・ログ</h2>
+            <span class="eyebrow">MISSION</span>
+            <h2>運用のゴール</h2>
           </div>
         </div>
-        <div id="eventList" class="event-list"></div>
+        <div class="mission-card">
+          <div class="mission-title"><span class="mission-flag" aria-hidden="true">⚑</span><strong>30日間の運用を完了</strong></div>
+          <p>障害に対応し、チームを育てながら最終日を目指そう。</p>
+          <div class="mission-progress" role="progressbar" aria-label="運用期間の進捗" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" id="goalProgress"><span id="goalBar"></span></div>
+          <div class="mission-counter"><span>START</span><strong id="goalProgressText">0 / 30日 完了</strong><span>GOAL</span></div>
+          <p class="mission-note">変化はタスクやメンバーの点滅・色でお知らせします。</p>
+        </div>
 
         <div class="education-card">
           <div class="education-heading">
@@ -133,15 +144,32 @@
         <span class="warning-icon">!</span>
         <div>
           <span class="eyebrow">SYSTEM ALERT</span>
-          <strong id="warningText">コメット高田の会議枠に注意</strong>
+          <strong id="warningText">メンバーを選び、タスクを割り当てましょう</strong>
         </div>
       </div>
       <div class="warning-metrics">
-        <span id="switchWarning">マルチタスク効率 <b>-20%</b></span>
-        <span id="fatigueWarning">夜間明け枠 <b>-2h</b></span>
+        <span>点滅：対応が必要</span>
+        <span>緑：作業完了</span>
       </div>
     </footer>
   </main>
+
+  <aside id="tutorial" class="tutorial" aria-label="操作ガイド" hidden>
+    <div class="tutorial-top"><span id="tutorialStep"></span><button id="tutorialSkip" class="tutorial-skip">ガイドを終了</button></div>
+    <h2 id="tutorialTitle" tabindex="-1"></h2>
+    <p id="tutorialText"></p>
+    <div class="tutorial-actions"><button id="tutorialBack">◀ 戻る</button><button id="tutorialNext">次へ ▶</button></div>
+  </aside>
+
+  <section id="resultScreen" class="result-screen" aria-labelledby="resultHeading" hidden>
+    <div class="result-card">
+      <p class="story-label">MISSION COMPLETE</p>
+      <h2 id="resultHeading" tabindex="-1">30日間の運用完了！</h2>
+      <p>おつかれさまでした。今回の運用結果です。</p>
+      <div class="result-stats"><span>SLA <strong id="resultSla"></strong></span><span>残業コスト <strong id="resultCost"></strong></span><span>在籍メンバー <strong id="resultMembers"></strong></span></div>
+      <button id="restartButton" class="intro-button">タイトルへ戻る</button>
+    </div>
+  </section>
 
   <div id="toast" class="toast" role="status"></div>
   <script src="app.js"></script>
