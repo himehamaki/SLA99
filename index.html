@@ -8,13 +8,43 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main class="game-shell">
+  <main id="introScreen" class="intro-screen">
+    <div class="intro-frame">
+      <div class="intro-header"><span>SYSTEM OPERATION SIMULATION</span><span>● ONLINE</span></div>
+      <section id="titleScreen" class="title-screen" aria-labelledby="titleHeading">
+        <div class="pixel-scene" aria-hidden="true">
+          <div class="pixel-server"><span></span><span></span><span></span></div>
+          <div class="pixel-operator">!</div>
+          <div class="pixel-server"><span></span><span></span><span></span></div>
+        </div>
+        <p class="intro-kicker">あなたの判断で、今日もシステムは動いている。</p>
+        <h1 id="titleHeading" class="title-logo">SLA<span>99</span></h1>
+        <p class="title-subtitle">システム運用シミュレーション</p>
+        <button id="startButton" class="intro-button">▶ スタート</button>
+        <p class="intro-note">まずはオープニングと操作説明から始まります</p>
+      </section>
+      <section id="storyScreen" class="story-screen" aria-labelledby="storyHeading" hidden>
+        <p id="storyLabel" class="story-label"></p>
+        <h2 id="storyHeading" tabindex="-1"></h2>
+        <div id="storyBody" class="story-body"></div>
+        <div class="story-actions">
+          <button id="storyBack" class="intro-secondary">◀ 戻る</button>
+          <button id="storySkip" class="intro-secondary">説明をスキップ</button>
+          <button id="storyNext" class="intro-button">次へ ▶</button>
+        </div>
+      </section>
+      <div class="intro-footer"><span>PLAYER 01 : 運用チームのリーダー</span><span>© SLA99</span></div>
+    </div>
+  </main>
+
+  <main id="gameScreen" class="game-shell" hidden>
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">99</div>
         <div>
           <span class="eyebrow">OPERATION COMMAND</span>
           <h1>SLA99</h1>
+          <button id="helpButton" class="help-button">操作説明</button>
         </div>
       </div>
 
@@ -103,7 +133,7 @@
         <span class="warning-icon">!</span>
         <div>
           <span class="eyebrow">SYSTEM ALERT</span>
-          <strong id="warningText">鈴木の会議枠が不足しています</strong>
+          <strong id="warningText">コメット高田の会議枠に注意</strong>
         </div>
       </div>
       <div class="warning-metrics">

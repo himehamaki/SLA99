@@ -1,8 +1,36 @@
 const members = [
-  { id: "sato", name: "佐藤 健", initials: "佐", level: 5, fatigue: 18, day: 6, meeting: 2, night: 2, skills: "リード / 教育可" },
-  { id: "suzuki", name: "鈴木 美咲", initials: "鈴", level: 3, fatigue: 42, day: 4.5, meeting: 1, night: 1.5, skills: "月次 / 定型リリース" },
-  { id: "tanaka", name: "田中 大輔", initials: "田", level: 2, fatigue: 68, day: 3, meeting: 2, night: 0, skills: "一次対応補助" },
-  { id: "kobayashi", name: "小林 玲", initials: "小", level: 4, fatigue: 26, day: 5, meeting: 2, night: 2.5, skills: "恒久対応 / 教育可" }
+  { id: "brighton", name: "ブライトン太田", initials: "ブ", level: 5, fatigue: 18, day: 6, meeting: 2, night: 2, skills: "リード / 教育可" },
+  { id: "comet", name: "コメット高田", initials: "コ", level: 3, fatigue: 42, day: 4.5, meeting: 1, night: 1.5, skills: "月次 / 定型リリース" },
+  { id: "biscuit", name: "ビスケット村井", initials: "ビ", level: 2, fatigue: 68, day: 3, meeting: 2, night: 0, skills: "一次対応補助" },
+  { id: "neon", name: "ネオン山吹", initials: "ネ", level: 4, fatigue: 26, day: 5, meeting: 2, night: 2.5, skills: "恒久対応 / 教育可" }
+];
+
+const recruitNames = [
+  "ポラリス桐谷", "ミント小野", "ロケット三浦", "マーブル森下",
+  "シナモン新田", "バンジョー星野", "ペンギン松原", "スパーク小島"
+];
+
+const storyPages = [
+  {
+    label: "OPENING / 01",
+    heading: "運用チームへ、ようこそ。",
+    body: "<p>あなたはシステム運用チームの新しいリーダー。</p><p>障害対応、定常作業、リリース、そしてメンバーの育成。<br>限られた時間をやりくりして、今日もサービスを支えよう。</p>"
+  },
+  {
+    label: "TUTORIAL / 01",
+    heading: "まずは、メンバーを選ぼう。",
+    body: "<p>左側のメンバーカードをクリックすると、担当者を選べます。</p><p><strong>Lv</strong>は対応できる作業の目安。日中・会議・夜間のゲージは、それぞれ残りの時間枠です。</p>"
+  },
+  {
+    label: "TUTORIAL / 02",
+    heading: "次に、仕事を割り当てよう。",
+    body: "<p>担当者を選んだら、中央のタスクにある<strong>「選択メンバーへ割当」</strong>を押します。</p><p>タスクに必要なLvと時間枠を確認しましょう。赤い障害タスクは優先して対応！</p>"
+  },
+  {
+    label: "TUTORIAL / 03",
+    heading: "チームを育て、翌日へ。",
+    body: "<p>右側ではイベントの履歴を確認したり、指導者と受講者を選んで教育したりできます。疲労や夜間枠にも注意しましょう。</p><p>割り当てが終わったら、右上の<strong>「1日進める」</strong>で次の日へ。まずは障害への対応から始めてみましょう。</p>"
+  }
 ];
 
 const tasks = [
@@ -29,9 +57,57 @@ const state = {
   recruits: 0
 };
 
-const categoryIcons = {
-  incident: "!",
-};
+const introScreen = document.getElementById("introScreen");
+const titleScreen = document.getElementById("titleScreen");
+const storyScreen = document.getElementById("storyScreen");
+const gameScreen = document.getElementById("gameScreen");
+let storyPage = 0;
+
+function showStoryPage() {
+  const page = storyPages[storyPage];
+  document.getElementById("storyLabel").textContent = page.label;
+  document.getElementById("storyHeading").textContent = page.heading;
+  document.getElementById("storyBody").innerHTML = page.body;
+  document.getElementById("storyNext").textContent = storyPage === storyPages.length - 1 ? "運用を始める ▶" : "次へ ▶";
+  document.getElementById("storyHeading").focus();
+}
+
+function openStory(startPage) {
+  gameScreen.hidden = true;
+  introScreen.hidden = false;
+  titleScreen.hidden = true;
+  storyScreen.hidden = false;
+  storyPage = startPage;
+  showStoryPage();
+}
+
+function openGame() {
+  introScreen.hidden = true;
+  gameScreen.hidden = false;
+  document.getElementById("helpButton").focus();
+}
+
+document.getElementById("startButton").addEventListener("click", () => openStory(0));
+document.getElementById("helpButton").addEventListener("click", () => openStory(1));
+document.getElementById("storySkip").addEventListener("click", openGame);
+document.getElementById("storyNext").addEventListener("click", () => {
+  if (storyPage === storyPages.length - 1) {
+    openGame();
+  } else {
+    storyPage += 1;
+    showStoryPage();
+  }
+});
+document.getElementById("storyBack").addEventListener("click", () => {
+  if (storyPage === 0) {
+    storyScreen.hidden = true;
+    titleScreen.hidden = false;
+    document.getElementById("startButton").focus();
+  } else {
+    storyPage -= 1;
+    showStoryPage();
+  }
+});
 
 function slotLabel(slot) {
   return slot === "day" ? "日中" : slot === "meeting" ? "会議" : "夜間";
@@ -253,10 +329,12 @@ document.getElementById("recruitButton").addEventListener("click", () => {
   }
 
   const recruitNumber = state.recruits + 1;
+  const recruitName = recruitNames[state.recruits % recruitNames.length]
+    + (state.recruits >= recruitNames.length ? ` ${Math.floor(state.recruits / recruitNames.length) + 1}号` : "");
   members.push({
-    id: `rookie-${Date.now()}`,
-    name: `新人 ${recruitNumber}`,
-    initials: "新",
+    id: `rookie-${recruitNumber}`,
+    name: recruitName,
+    initials: recruitName[0],
     level: 1,
     fatigue: 0,
     day: 6,
@@ -266,10 +344,10 @@ document.getElementById("recruitButton").addEventListener("click", () => {
   });
   state.recruits += 1;
   state.overtimeCost += 50000;
-  addEvent("success", "新人を投入", `新人${recruitNumber}がチームに参加しました。Lv.1のため教育で育成が必要です。`);
+  addEvent("success", "新人を投入", `${recruitName}がチームに参加しました。Lv.1のため教育で育成が必要です。`);
   updateStatus();
   renderMembers();
-  showToast(`新人${recruitNumber}を投入しました`);
+  showToast(`${recruitName}を投入しました`);
 });
 
 document.getElementById("advanceButton").addEventListener("click", () => {
@@ -311,7 +389,7 @@ function initEvents() {
   eventList.innerHTML = `
     <div class="event-item"><span class="event-time">現在</span><div class="event-copy"><strong><span class="event-dot danger"></span>重大障害アラート</strong><p>決済API 応答遅延。一次対応を優先してください。</p></div></div>
     <div class="event-item"><span class="event-time">09:30</span><div class="event-copy"><strong><span class="event-dot success"></span>リリース判定</strong><p>v2.1は会議済み。残り4営業日で実施可能です。</p></div></div>
-    <div class="event-item"><span class="event-time">08:45</span><div class="event-copy"><strong><span class="event-dot"></span>夜間明けペナルティ</strong><p>田中の日中枠が2h減少しています。</p></div></div>
+    <div class="event-item"><span class="event-time">08:45</span><div class="event-copy"><strong><span class="event-dot"></span>夜間明けペナルティ</strong><p>ビスケット村井の日中枠が減少しています。</p></div></div>
   `;
 }
 

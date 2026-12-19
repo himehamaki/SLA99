@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>SLA99 導入テスト</title>
+</head>
+<body>
+  <h1>導入テスト</h1>
+  <pre id="result">実行中...</pre>
+  <script>
+    const result = document.getElementById("result");
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message);
+    }
+
+    function newGame() {
+      return new Promise(resolve => {
+        const frame = document.createElement("iframe");
+        frame.hidden = true;
+        frame.onload = () => resolve(frame);
+        frame.src = "../index.html";
+        document.body.appendChild(frame);
+      });
+    }
+
+    async function testIntro() {
+      const frame = await newGame();
+      const doc = frame.contentDocument;
+      const get = id => doc.getElementById(id);
+      const click = id => get(id).click();
+
+      assert(!get("introScreen").hidden && get("gameScreen").hidden, "最初はタイトル画面");
+      click("startButton");
+      assert(get("storyLabel").textContent === "OPENING / 01", "オープニングを表示");
+      click("storyBack");
+      assert(!get("titleScreen").hidden, "タイトル画面に戻る");
+      click("startButton");
+      click("storyNext");
+      assert(get("storyLabel").textContent === "TUTORIAL / 01", "チュートリアルを表示");
+      click("storyNext");
+      click("storyBack");
+      assert(get("storyLabel").textContent === "TUTORIAL / 01", "前の説明に戻る");
+      click("storyNext");
+      click("storyNext");
+      click("storyNext");
+      assert(!get("gameScreen").hidden, "運用を開始");
+      doc.querySelector(".member-card").click();
+      doc.querySelector('[data-assign="inc-01"]').click();
+      assert(get("incidentLabel").textContent === "1件", "タスクを割り当て");
+      click("helpButton");
+      assert(get("storyLabel").textContent === "TUTORIAL / 01", "操作説明を再表示");
+      click("storySkip");
+      assert(!get("gameScreen").hidden && get("incidentLabel").textContent === "1件", "スキップ後も進行を保持");
+      frame.remove();
+    }
+
+    async function testNames() {
+      const frame = await newGame();
+      const doc = frame.contentDocument;
+      const names = () => [...doc.querySelectorAll(".member-info strong")].map(element => element.textContent);
+      assert(names().join(",") === "ブライトン太田,コメット高田,ビスケット村井,ネオン山吹", "初期メンバー名");
+      doc.getElementById("startButton").click();
+      doc.getElementById("storySkip").click();
+      doc.getElementById("recruitButton").click();
+      doc.getElementById("recruitButton").click();
+      assert(names().slice(-2).join(",") === "ポラリス桐谷,ミント小野", "新人の名前にバリエーションがある");
+      frame.remove();
+    }
+
+    (async () => {
+      try {
+        await testIntro();
+        await testNames();
+        result.textContent = "PASS: 導入・操作説明・キャラクター名";
+      } catch (error) {
+        result.textContent = `FAIL: ${error.message}`;
+        throw error;
+      }
+    })();
+  </script>
+</body>
+</html>
